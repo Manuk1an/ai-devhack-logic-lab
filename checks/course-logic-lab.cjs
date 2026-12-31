@@ -28,3 +28,24 @@ for (let a = 0; a < 2; a++)
     }
   }
 console.log("All gate and adder truth tables passed.");
+const { gateDescription } = require("../course/course-logic-lab.js");
+const { evaluateGate } = require("../course/logic-gates.js");
+for (const locale of ["hy", "en", "ru"]) {
+  for (const name of Object.keys(gates)) {
+    assert.equal(typeof gateDescription(locale, name), "string");
+    assert.ok(gateDescription(locale, name).trim().length > 0);
+  }
+}
+assert.equal(gateDescription("hy", "NAND"), "AND-ի շրջված ելքը։");
+assert.equal(gateDescription("hy", "NOR"), "OR-ի շրջված ելքը։");
+assert.equal(gateDescription("en", "XNOR"), "Output is 1 when inputs match.");
+assert.equal(gateDescription("ru", "NOT"), "Инвертирует вход.");
+// The educational demonstrations use the same bit operations as the builder.
+for (const name of Object.keys(gates)) {
+  for (let a = 0; a < 2; a++) {
+    for (let b = 0; b < 2; b++) {
+      assert.equal(gates[name].evaluate(a, b), evaluateGate(name, a, b));
+    }
+  }
+}
+console.log("All 21 named locale gate descriptions and shared evaluations passed.");

@@ -182,3 +182,63 @@ for (const [name, gate] of Object.entries(gates)) {
 assert.throws(() => format({ type: "XOR", args: ["a", "b"] }), /Unsupported expression operator/);
 assert.throws(() => check({ type: "UNKNOWN", args: ["a"] }, [], []), /gate/);
 console.log("Gate engines agree; expression formatting and unexpected errors are guarded.");
+
+// A feedback loop anywhere in the drawing makes the diagram invalid.
+const {
+  hasCycle,
+  wireIndex,
+  signalLevels,
+  canPlaceGate,
+  findGatePosition,
+} = require("../course/circuit-practice.js");
+const disconnected = [
+  { id: "g1", type: "NOT" },
+  { id: "g2", type: "AND" },
+];
+const loopWires = [
+  { from: "a", to: "Y", port: 0 },
+  { from: "g1", to: "g2", port: 0 },
+  { from: "g2", to: "g1", port: 0 },
+];
+assert.equal(hasCycle(disconnected, loopWires), true);
+assert.equal(check("a", disconnected, loopWires).kind, "cycle");
+assert.equal(
+  check("a", disconnected, [loopWires[0]]).ok,
+  true,
+  "an unused acyclic gate is allowed"
+);
+assert.equal(hasCycle(disconnected, [loopWires[0], loopWires[1]]), false);
+assert.equal(
+  check(
+    "a",
+    [],
+    [
+      { from: "a", to: "Y", port: 0 },
+      { from: "b", to: "Y", port: 0 },
+    ]
+  ).kind,
+  "open"
+);
+assert.equal(wireIndex(loopWires).get("g2").get(0)[0], loopWires[1]);
+assert.deepEqual(signalLevels(disconnected, loopWires, { a: 0, b: 0, c: 0 }), [0, null, null]);
+assert.deepEqual(
+  signalLevels(disconnected, [{ from: "g2", to: "Y", port: 0 }], { a: 0, b: 0, c: 0 }),
+  [null]
+);
+// Twenty automatic placements must fit without crossing the connector hit areas.
+// A removed slot is reusable without overlapping its former neighbors.
+const placed = [];
+for (let i = 0; i < 20; i++) {
+  const free = findGatePosition(placed);
+  assert.ok(free, "all twenty gates should fit");
+  assert.ok(canPlaceGate(free, placed));
+  placed.push({ id: "g" + i, type: i % 2 ? "NOT" : "AND", ...free });
+}
+assert.equal(findGatePosition(placed), null);
+const vacant = placed.shift();
+assert.deepEqual(findGatePosition(placed), { x: vacant.x, y: vacant.y });
+assert.equal(canPlaceGate(placed[0], placed), false);
+assert.equal(canPlaceGate(placed[0], placed, placed[0].id), true);
+console.log(
+  "Disconnected cycles, indexed inputs, unresolved signals and 20 nonoverlapping placements verified."
+);

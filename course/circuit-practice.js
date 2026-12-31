@@ -10,26 +10,11 @@
           ast.type,
           ast.args.map((x) => evaluate(x, v))
         );
-  function apply(type, a) {
-    switch (type) {
-      case "AND":
-        return a[0] & a[1];
-      case "OR":
-        return a[0] | a[1];
-      case "NOT":
-        return 1 - a[0];
-      case "XOR":
-        return a[0] ^ a[1];
-      case "NAND":
-        return 1 - (a[0] & a[1]);
-      case "NOR":
-        return 1 - (a[0] | a[1]);
-      case "XNOR":
-        return 1 - (a[0] ^ a[1]);
-      default:
-        throw Error("gate");
-    }
-  }
+  const { evaluateGate } =
+    typeof module !== "undefined" && module.exports
+      ? require("./logic-gates.js")
+      : window.LogicLabGates;
+  const apply = (type, args) => evaluateGate(type, ...args);
   function format(ast, parent = 0) {
     if (typeof ast === "string") return ast;
     // Exercise expressions use C-style logical AND, OR and NOT only.
@@ -83,13 +68,46 @@
       )
     );
   }
+  // Each destination port must have exactly one driver. Build the index once
+  // per evaluator rather than scanning the wire array at every recursive input.
+  function wireIndex(wires) {
+    const byDestination = new Map();
+    for (const wire of wires) {
+      if (!byDestination.has(wire.to)) byDestination.set(wire.to, new Map());
+      const ports = byDestination.get(wire.to);
+      if (!ports.has(wire.port)) ports.set(wire.port, []);
+      ports.get(wire.port).push(wire);
+    }
+    return byDestination;
+  }
+  // Check the complete directed graph, including components not connected to Y.
+  // Missing inputs do not hide feedback loops in other parts of the diagram.
+  function hasCycle(nodes, wires) {
+    const adjacency = new Map(nodes.map((node) => [node.id, []]));
+    for (const { from, to } of wires) {
+      if (adjacency.has(from) && adjacency.has(to)) adjacency.get(from).push(to);
+    }
+    const active = new Set(),
+      done = new Set();
+    function visit(id) {
+      if (active.has(id)) return true;
+      if (done.has(id)) return false;
+      active.add(id);
+      for (const to of adjacency.get(id)) if (visit(to)) return true;
+      active.delete(id);
+      done.add(id);
+      return false;
+    }
+    return [...adjacency.keys()].some(visit);
+  }
   function circuitReader(nodes, wires, inputs) {
     const seen = new Set(),
       cache = new Map(),
-      map = new Map(nodes.map((n) => [n.id, n]));
+      map = new Map(nodes.map((n) => [n.id, n])),
+      byDestination = wireIndex(wires);
     const source = (dest, port) => {
-      const matches = wires.filter((w) => w.to === dest && w.port === port);
-      if (matches.length !== 1) throw Error("open");
+      const matches = byDestination.get(dest)?.get(port);
+      if (matches?.length !== 1) throw Error("open");
       return run(matches[0].from);
     };
     function run(id) {
@@ -129,6 +147,7 @@
   }
   function check(ast, nodes, wires) {
     try {
+      if (hasCycle(nodes, wires)) return { ok: false, kind: "cycle" };
       for (const v of combinations) {
         const expected = evaluate(ast, v),
           actual = evaluateCircuit(nodes, wires, v);
@@ -234,6 +253,45 @@
   function connectedWireIndex(wires, id, port) {
     return wires.findIndex((w) => w.to === id && w.port === port);
   }
+  // This conservative rectangle includes the visible gate, label, connector
+  // and both 15-unit hit radii. Adjacent controls must have a real gap.
+  const gateBounds = ({ x, y }) => ({ left: x - 27, right: x + 88, top: y - 46, bottom: y + 41 });
+  function canPlaceGate(position, nodes, ignoredId = null) {
+    const a = gateBounds(position);
+    return nodes.every((node) => {
+      if (node.id === ignoredId) return true;
+      const b = gateBounds(node);
+      return (
+        a.right + 2 < b.left || b.right + 2 < a.left || a.bottom + 2 < b.top || b.bottom + 2 < a.top
+      );
+    });
+  }
+  function findGatePosition(nodes, preferred = null) {
+    const first = preferred && {
+      x: Math.min(475, Math.max(80, preferred.x)),
+      y: Math.min(425, Math.max(46, preferred.y)),
+    };
+    if (first && canPlaceGate(first, nodes)) return first;
+    // Twenty nonoverlapping slots fit with usable, distinct port hit targets.
+    const grid = [46, 140, 235, 330, 425].flatMap((y) =>
+      [90, 210, 330, 450].map((x) => ({ x, y }))
+    );
+    const ordered = (positions) =>
+      first
+        ? positions.sort(
+            (a, b) =>
+              Math.hypot(a.x - first.x, a.y - first.y) - Math.hypot(b.x - first.x, b.y - first.y)
+          )
+        : positions;
+    const slot = ordered(grid).find((candidate) => canPlaceGate(candidate, nodes));
+    if (slot) return slot;
+    // A manually moved gate may block a grid slot. Search additional positions
+    // before explaining that the student needs to make room.
+    const alternatives = [];
+    for (let y = 46; y <= 425; y += 5)
+      for (let x = 80; x <= 475; x += 5) alternatives.push({ x, y });
+    return ordered(alternatives).find((candidate) => canPlaceGate(candidate, nodes)) || null;
+  }
   if (typeof document === "undefined") {
     if (typeof module !== "undefined")
       module.exports = {
@@ -255,6 +313,10 @@
         selectedItem,
         removeCircuitSelection,
         connectedWireIndex,
+        wireIndex,
+        hasCycle,
+        canPlaceGate,
+        findGatePosition,
       };
     return;
   }
@@ -263,7 +325,7 @@
       title: "Գծագրերի վարժարան",
       intro: "Վարժարանը կտա պատահական Boolean արտահայտություն։ Կառուցիր դրան համապատասխան սխեման։",
       open: "Բացել վարժարանը",
-      close: "Փակել վարժարանը",
+      close: "Վերադառնալ ընտրացանկին",
       next: "Նոր արտահայտություն",
       level: "Բարդություն",
       levels: ["Հեշտ", "Միջին", "Բարդ"],
@@ -288,13 +350,14 @@
       sourceFirst: "Ընտրիր նախ ելքի կետը։",
       connected: "Լարը միացված է։",
       limit: "Առավելագույնը 20 տարր։",
+      noSpace: "Ազատ տեղ չկա։ Տեղափոխիր որևէ տարր։",
       input: "Մուտք",
       output: "Ելք",
       noSelection: "Ընտրիր տարր կամ լար՝ ջնջելու համար։",
       clearSketch: "Մաքրել սևագիրը",
       scratchUndo: "Հետարկել վերջին գիծը",
       boardUndo: "Հետարկել վերջին փոփոխությունը",
-      refresh: "Նոր արտահայտությունը փոխում է առաջադրանքը և մաքրում սխեման։",
+      refresh: "Նոր արտահայտությունը մաքրում է սխեման։ Սևագիրն ու նշումները պահպանվում են։",
       solution: "Ցույց տալ լուծման քայլերը",
       steps: "Լուծման քայլեր",
       note: "Մուտքերը a, b, c են, ելքը՝ Y։ Գծելիս կարող ես ճյուղավորել նույն ելքը մի քանի մուտքի։",
@@ -304,7 +367,7 @@
       intro:
         "The workshop gives you a random Boolean expression. Build the circuit that matches it.",
       open: "Open workshop",
-      close: "Close workshop",
+      close: "Back to workshop overview",
       next: "New expression",
       level: "Difficulty",
       levels: ["Easy", "Medium", "Hard"],
@@ -329,13 +392,15 @@
       sourceFirst: "Select an output port first.",
       connected: "Wire connected.",
       limit: "Maximum 20 gates.",
+      noSpace: "There is no free space. Move an existing gate to make room.",
       input: "Input",
       output: "Output",
       noSelection: "Select a gate or wire to delete.",
       clearSketch: "Clear sketch",
       scratchUndo: "Undo last stroke",
       boardUndo: "Undo last edit",
-      refresh: "A new expression replaces the task and clears the circuit.",
+      refresh:
+        "A new expression replaces the task and clears the circuit. Your sketch and notes stay.",
       solution: "Show solution steps",
       steps: "Solution steps",
       note: "Inputs a, b, c; output Y. One output may fan out to several inputs.",
@@ -344,7 +409,7 @@
       title: "Практикум логических схем",
       intro: "Тренажёр даст случайное булево выражение. Собери схему, которая ему соответствует.",
       open: "Открыть практикум",
-      close: "Закрыть практикум",
+      close: "К обзору практикума",
       next: "Новое выражение",
       level: "Сложность",
       levels: ["Лёгкая", "Средняя", "Сложная"],
@@ -369,19 +434,25 @@
       sourceFirst: "Сначала выберите выход.",
       connected: "Провод подключён.",
       limit: "Не более 20 элементов.",
+      noSpace: "Нет свободного места. Передвиньте существующий элемент.",
       input: "Вход",
       output: "Выход",
       noSelection: "Выберите элемент или провод для удаления.",
       clearSketch: "Очистить черновик",
       scratchUndo: "Отменить штрих",
       boardUndo: "Отменить изменение",
-      refresh: "Новое выражение заменяет задание и очищает схему.",
+      refresh: "Новое выражение очищает схему. Черновик и заметки сохраняются.",
       solution: "Показать шаги решения",
       steps: "Шаги решения",
       note: "Входы a, b, c; выход Y. Один выход можно разветвлять на несколько входов.",
     },
   };
   const signalTitle = { hy: "Փորձարկել մուտքերը", en: "Try the inputs", ru: "Проверить входы" };
+  const signalCopy = {
+    hy: { low: "0՝ ազդանշան չկա", high: "1՝ ազդանշան կա", unknown: "?՝ անորոշ ազդանշան" },
+    en: { low: "0: low", high: "1: high", unknown: "?: unresolved signal" },
+    ru: { low: "0: низкий сигнал", high: "1: высокий сигнал", unknown: "?: неизвестный сигнал" },
+  };
   const keyboardCopy = {
     hy: {
       gate: "Տարր",
@@ -483,6 +554,7 @@
   const inputPos = { a: { x: 40, y: 100 }, b: { x: 40, y: 235 }, c: { x: 40, y: 370 } };
   const outPos = { x: 580, y: 235 };
   let difficulty = 2,
+    chosenDifficulty = difficulty,
     ast = generate(2),
     nodes = [],
     wires = [],
@@ -536,58 +608,7 @@
       ? { x: n.x + 73, y: n.y }
       : { x: n.x - 12, y: n.y + (n.type === "NOT" ? 0 : port === 0 ? -15 : 15) };
   }
-  function mount() {
-    const host = document.getElementById("circuit-practice");
-    if (!host) return;
-    const t = words[window.courseLocale] || words.hy,
-      k = keyboardCopy[window.courseLocale] || keyboardCopy.hy,
-      edit = editCopy[window.courseLocale] || editCopy.hy;
-    sketchObserver?.disconnect();
-    sketchObserver = null;
-    if (sketchResize) window.removeEventListener("resize", sketchResize);
-    sketchResize = null;
-    host.replaceChildren();
-    const header = el("div", undefined, "cp-header"),
-      heading = el("h1", t.title);
-    heading.id = "circuit-practice-title";
-    heading.tabIndex = -1;
-    const back = el("a", t.close);
-    back.href = "#circuit-practice-card";
-    back.className = "cta cp-toggle";
-    header.append(heading, back);
-    host.append(header, el("p", t.intro));
-    const task = el("div", undefined, "cp-task"),
-      expression = el("code", format(ast), "cp-expression"),
-      menu = el("div", undefined, "cp-actions"),
-      diffLabel = el("label", t.level + " "),
-      select = el("select");
-    t.levels.forEach((l, i) => {
-      const opt = el("option", l);
-      opt.value = String(i + 1);
-      select.append(opt);
-    });
-    select.value = String(difficulty);
-    function newTask() {
-      difficulty = Number(select.value);
-      let next = generate(difficulty);
-      for (let i = 0; i < 8 && format(next) === format(ast); i++) next = generate(difficulty);
-      ast = next;
-      nodes = [];
-      wires = [];
-      history = [];
-      strokes = [];
-      inputs = { a: 0, b: 0, c: 0 };
-      source = selection = null;
-      feedback = "";
-      showHint = showSolution = false;
-      mount();
-    }
-    diffLabel.append(select);
-    menu.append(diffLabel, btn(t.next, newTask));
-    task.append(menu, expression, el("p", t.refresh, "cp-muted"));
-    host.append(task);
-    const workspaces = el("div", undefined, "cp-workspaces");
-    host.append(workspaces);
+  function createScratchpad(t, locale) {
     const scratch = el("div", undefined, "cp-work cp-draft"),
       sketch = sv("svg", {
         viewBox: "0 0 " + SKETCH_W + " " + SKETCH_H,
@@ -617,7 +638,7 @@
       if (activeLine && stroke) activeLine.setAttribute("points", points(stroke));
     }
     sketch.addEventListener("pointerdown", (e) => {
-      if (stroke || strokes.length >= 250) return;
+      if (e.button !== 0 || stroke || strokes.length >= 250) return;
       e.preventDefault();
       const raw = point(sketch, e);
       const p = { x: clamp(raw.x, 0, view.w), y: clamp(raw.y, 0, view.h) };
@@ -657,7 +678,7 @@
       })
     );
     const [notesLabel, notesPlaceholder, notesPrivacy, notesClear] =
-      noteCopy[window.courseLocale] || noteCopy.hy;
+      noteCopy[locale] || noteCopy.hy;
     const notesArea = el("div", undefined, "cp-notes"),
       label = el("label", notesLabel),
       textarea = el("textarea");
@@ -687,62 +708,54 @@
     noteActions.append(clearNotes);
     notesArea.append(label, textarea, privacy, noteActions);
     scratch.append(el("h3", t.scratch), el("p", t.scratchHint), sketch, sketchMenu, notesArea);
-    const work = el("div", undefined, "cp-work"),
-      palette = el("div", undefined, "cp-palette"),
-      board = sv("svg", {
-        viewBox: "0 0 " + W + " " + H,
-        class: "cp-board",
-        "aria-label": t.board,
-        tabindex: "-1",
-        "aria-describedby": "cp-keyboard-help",
-      }),
-      status = el("output", feedback, "cp-status");
-    status.setAttribute("aria-live", "polite");
-    const signalControls = el("fieldset", undefined, "cp-signals"),
-      inputButtons = new Map();
-    signalControls.append(el("legend", signalTitle[window.courseLocale] || signalTitle.hy));
-    const switchRow = el("div", undefined, "cp-signal-buttons");
-    signalControls.append(switchRow);
-    for (const name of vars) {
-      const button = btn(name, () => {
-        inputs[name] ^= 1;
-        paintInputButtons();
-        paintSignals();
-      });
-      button.setAttribute("aria-label", t.input + " " + name);
-      inputButtons.set(name, button);
-      switchRow.append(button);
-    }
-    function paintInputButtons() {
-      for (const [name, button] of inputButtons) {
-        button.textContent = name + " = " + inputs[name];
-        button.setAttribute("aria-pressed", String(inputs[name] === 1));
+    function connect() {
+      renderSketch();
+      fitSketch();
+      if (typeof ResizeObserver !== "undefined") {
+        sketchObserver = new ResizeObserver(fitSketch);
+        sketchObserver.observe(sketch);
+      } else {
+        sketchResize = fitSketch;
+        window.addEventListener("resize", sketchResize, { passive: true });
       }
     }
-    paintInputButtons();
-    const setFeedback = (message, kind = null) => {
-      feedback = message;
-      status.textContent = message;
-      status.classList.toggle("cp-good", kind === "good");
-      status.classList.toggle("cp-bad", kind === "bad");
-    };
-    function addGate(type, pos, keyboard = false) {
-      if (nodes.length >= 20) {
-        setFeedback(t.limit);
-        return;
-      }
-      snapshot();
-      let idx = nodes.length;
-      const x = pos ? pos.x - 29 : 110 + (idx % 4) * 90,
-        y = pos ? pos.y : 65 + (Math.floor(idx / 4) % 5) * 85;
-      const n = { id: "g" + nextId++, type, x: clamp(x, 80, 475), y: clamp(y, 45, 425) };
-      nodes.push(n);
-      selection = { kind: "node", id: n.id };
-      source = null;
-      setFeedback("");
-      if (keyboard) paintBoard({ kind: "node", id: n.id });
-      else paintBoard();
+    return { element: scratch, connect };
+  }
+  function createTaskPanel(t, remount) {
+    const task = el("div", undefined, "cp-task"),
+      expression = el("code", format(ast), "cp-expression"),
+      menu = el("div", undefined, "cp-actions"),
+      diffLabel = el("label", t.level + " "),
+      select = el("select");
+    t.levels.forEach((l, i) => {
+      const opt = el("option", l);
+      opt.value = String(i + 1);
+      select.append(opt);
+    });
+    select.value = String(chosenDifficulty);
+    select.addEventListener("change", () => {
+      chosenDifficulty = Number(select.value);
+    });
+    function newTask() {
+      difficulty = chosenDifficulty = Number(select.value);
+      let next = generate(difficulty);
+      for (let i = 0; i < 8 && format(next) === format(ast); i++) next = generate(difficulty);
+      ast = next;
+      nodes = [];
+      wires = [];
+      history = [];
+      inputs = { a: 0, b: 0, c: 0 };
+      source = selection = null;
+      feedback = "";
+      showHint = showSolution = false;
+      remount();
     }
+    diffLabel.append(select);
+    menu.append(diffLabel, btn(t.next, newTask));
+    task.append(menu, expression, el("p", t.refresh, "cp-muted"));
+    return task;
+  }
+  function populatePalette(palette, board, addGate) {
     for (const type of types) {
       const item = el("button", undefined, "cp-palette-item");
       item.type = "button";
@@ -787,10 +800,12 @@
         // Some touch browsers synthesize a click with detail === 0.
         // The pointerup handler already added the gate in that case.
         if (e.detail === 0 && !e.pointerType && e.timeStamp - lastPointerRelease > 500) {
-          addGate(type, null, true);
+          addGate(type, null);
         }
       });
     }
+  }
+  function createBoardRenderer(board, t, k, signalLabels, updateEditActions) {
     function port(parent, x, y, id, num, direction) {
       const active = direction === "out" && source === id;
       const group = sv("g", {
@@ -809,22 +824,100 @@
       );
       parent.append(group);
     }
+    function wirePath(wire) {
+      const a = coords(wire.from, 0, true),
+        b = coords(wire.to, wire.port, false);
+      const mid = (a.x + b.x) / 2;
+      return "M" + a.x + " " + a.y + " H" + mid + " V" + b.y + " H" + b.x;
+    }
     function paintSignals() {
       const levels = signalLevels(nodes, wires, inputs);
       board.querySelectorAll("[data-wire]").forEach((group, i) => {
-        group.classList.toggle("cp-wire-high", levels[i] === 1);
-        group.querySelector(".cp-wire-wave")?.remove();
-        if (levels[i] !== 1) return;
-        const path = group.querySelector(".cp-wire-line");
-        const wave = sv("path", {
-          d: path.getAttribute("d"),
-          pathLength: 100,
-          class: "cp-wire-wave course-signal-loop",
-          "aria-hidden": "true",
-        });
-        group.append(wave);
+        const state = levels[i] === 1 ? "high" : levels[i] === 0 ? "low" : "unknown";
+        group.classList.toggle("cp-wire-high", state === "high");
+        group.classList.toggle("cp-wire-unknown", state === "unknown");
+        group.dataset.signal = state;
+        group.setAttribute("aria-label", group.dataset.wireLabel + " · " + signalLabels[state]);
+        const existing = group.querySelector(".cp-wire-wave");
+        if (state !== "high") {
+          existing?.remove();
+          return;
+        }
+        if (!existing) {
+          const wave = sv("path", {
+            d: group.querySelector(".cp-wire-line").getAttribute("d"),
+            pathLength: 100,
+            class: "cp-wire-wave course-signal-loop",
+            "aria-hidden": "true",
+          });
+          group.append(wave);
+        }
       });
       window.courseWatchSignal?.(board);
+    }
+    function gateOutputEndpoint(type) {
+      if (["NAND", "NOR", "XNOR"].includes(type)) return 68;
+      if (type === "NOT") return 61;
+      return ["OR", "XOR"].includes(type) ? 58 : 56;
+    }
+    // Retain every existing board element during selection/movement. Only
+    // structural edits (add/delete/connect/undo/reset) rebuild the SVG.
+    function paintSelection(focus = null) {
+      board.querySelectorAll("[data-node]").forEach((group) => {
+        const chosen = selection?.kind === "node" && selection.id === group.dataset.node;
+        group.classList.toggle("cp-selected", chosen);
+        group.querySelector("[data-node-control]").setAttribute("aria-pressed", String(chosen));
+      });
+      board.querySelectorAll("[data-wire]").forEach((group) => {
+        const chosen = selection?.kind === "wire" && selection.id === Number(group.dataset.wire);
+        group.classList.toggle("cp-selected", chosen);
+        group.setAttribute("aria-pressed", String(chosen));
+      });
+      board.querySelectorAll('[data-port="out"]').forEach((group) => {
+        const chosen = source === group.dataset.id;
+        group.classList.toggle("cp-active", chosen);
+        group.setAttribute("aria-pressed", String(chosen));
+      });
+      updateEditActions();
+      if (focus) restoreBoardFocus(board, focus);
+    }
+    function updateGateGeometry(n) {
+      const group = board.querySelector('[data-node="' + n.id + '"]');
+      if (!group) return;
+      const hit = group.querySelector("[data-node-control]");
+      hit.setAttribute("x", n.x - 13);
+      hit.setAttribute("y", n.y - 46);
+      const label = group.querySelector(".cp-board-label");
+      label.setAttribute("x", n.x + 23);
+      label.setAttribute("y", n.y - 31);
+      group
+        .querySelector(".cp-gate")
+        .setAttribute("transform", "translate(" + n.x + " " + n.y + ") scale(1)");
+      for (const portGroup of group.querySelectorAll("[data-port]")) {
+        const direction = portGroup.dataset.port;
+        const index = Number(portGroup.dataset.num);
+        const p = coords(n.id, index, direction === "out");
+        for (const circle of portGroup.querySelectorAll("circle")) {
+          circle.setAttribute("cx", p.x);
+          circle.setAttribute("cy", p.y);
+        }
+        const pin = group.querySelector(
+          '[data-pin="' + (direction === "out" ? "out" : "in" + index) + '"]'
+        );
+        pin.setAttribute(
+          "d",
+          direction === "out"
+            ? "M" + (n.x + gateOutputEndpoint(n.type)) + " " + n.y + " H" + p.x
+            : "M" + p.x + " " + p.y + " H" + (n.x + 3)
+        );
+      }
+      wires.forEach((wire, i) => {
+        if (wire.from !== n.id && wire.to !== n.id) return;
+        const d = wirePath(wire);
+        board
+          .querySelectorAll('[data-wire="' + i + '"] path')
+          .forEach((path) => path.setAttribute("d", d));
+      });
     }
     function paintBoard(
       focus = board.contains(document.activeElement) ? boardFocusKey(document.activeElement) : null
@@ -841,10 +934,8 @@
       defs.append(pattern);
       board.append(defs, sv("rect", { x: 0, y: 0, width: W, height: H, fill: "url(#cp-grid)" }));
       wires.forEach((w, i) => {
-        const a = coords(w.from, 0, true),
-          b = coords(w.to, w.port, false),
-          mid = (a.x + b.x) / 2,
-          d = "M" + a.x + " " + a.y + " H" + mid + " V" + b.y + " H" + b.x;
+        const d = wirePath(w);
+        const label = k.wire + " " + w.from + " — " + w.to + " " + (w.port + 1);
         const chosen = selection?.kind === "wire" && selection.id === i;
         const group = sv("g", {
           "data-wire": i,
@@ -852,7 +943,8 @@
           tabindex: 0,
           role: "button",
           "aria-pressed": String(chosen),
-          "aria-label": k.wire + " " + w.from + " — " + w.to + " " + (w.port + 1),
+          "aria-label": label,
+          "data-wire-label": label,
         });
         group.append(
           sv("path", { d, class: "cp-wire-hit" }),
@@ -911,20 +1003,22 @@
         ins.forEach((i) => {
           const p = coords(n.id, i, false);
           group.append(
-            sv("path", { d: "M" + p.x + " " + p.y + " H" + (n.x + 3), class: "cp-pin" })
+            sv("path", {
+              d: "M" + p.x + " " + p.y + " H" + (n.x + 3),
+              class: "cp-pin",
+              "data-pin": "in" + i,
+            })
           );
           port(group, p.x, p.y, n.id, i, "in");
         });
         const q = coords(n.id, 0, true);
-        const endpoint = ["NAND", "NOR", "XNOR"].includes(n.type)
-          ? 68
-          : n.type === "NOT"
-            ? 61
-            : ["OR", "XOR"].includes(n.type)
-              ? 58
-              : 56;
+        const endpoint = gateOutputEndpoint(n.type);
         group.append(
-          sv("path", { d: "M" + (n.x + endpoint) + " " + n.y + " H" + q.x, class: "cp-pin" })
+          sv("path", {
+            d: "M" + (n.x + endpoint) + " " + n.y + " H" + q.x,
+            class: "cp-pin",
+            "data-pin": "out",
+          })
         );
         port(group, q.x, q.y, n.id, 0, "out");
         board.append(group);
@@ -933,21 +1027,101 @@
       updateEditActions();
       restoreBoardFocus(board, focus);
     }
+    return { paintBoard, paintSelection, paintSignals, updateGateGeometry };
+  }
+  function createCircuitEditor(t, k, edit) {
+    const work = el("div", undefined, "cp-work"),
+      palette = el("div", undefined, "cp-palette"),
+      board = sv("svg", {
+        viewBox: "0 0 " + W + " " + H,
+        class: "cp-board",
+        "aria-label": t.board,
+        tabindex: "-1",
+        "aria-describedby": "cp-keyboard-help",
+      }),
+      status = el("output", feedback, "cp-status");
+    status.setAttribute("aria-live", "polite");
+    const signalControls = el("fieldset", undefined, "cp-signals"),
+      inputButtons = new Map();
+    signalControls.append(el("legend", signalTitle[window.courseLocale] || signalTitle.hy));
+    const switchRow = el("div", undefined, "cp-signal-buttons");
+    signalControls.append(switchRow);
+    const signalLabels = signalCopy[window.courseLocale] || signalCopy.hy;
+    const { paintBoard, paintSelection, paintSignals, updateGateGeometry } = createBoardRenderer(
+      board,
+      t,
+      k,
+      signalLabels,
+      updateEditActions
+    );
+    const signalLegend = el("div", undefined, "cp-signal-legend");
+    ["low", "high", "unknown"].forEach((state) => {
+      const marker = el("span", undefined, "cp-signal-key cp-signal-key-" + state);
+      marker.append(el("i"), el("span", signalLabels[state]));
+      signalLegend.append(marker);
+    });
+    signalControls.append(signalLegend);
+    for (const name of vars) {
+      const button = btn(name, () => {
+        inputs[name] ^= 1;
+        paintInputButtons();
+        paintSignals();
+      });
+      button.setAttribute("aria-label", t.input + " " + name);
+      inputButtons.set(name, button);
+      switchRow.append(button);
+    }
+    function paintInputButtons() {
+      for (const [name, button] of inputButtons) {
+        button.textContent = name + " = " + inputs[name];
+        button.setAttribute("aria-pressed", String(inputs[name] === 1));
+      }
+    }
+    paintInputButtons();
+    const setFeedback = (message, kind = null) => {
+      feedback = message;
+      status.textContent = message;
+      status.classList.toggle("cp-good", kind === "good");
+      status.classList.toggle("cp-bad", kind === "bad");
+    };
+    function addGate(type, pos) {
+      if (nodes.length >= 20) {
+        setFeedback(t.limit);
+        return;
+      }
+      const position = findGatePosition(nodes, pos ? { x: pos.x - 29, y: pos.y } : null);
+      if (!position) {
+        setFeedback(t.noSpace);
+        return;
+      }
+      snapshot();
+      const n = { id: "g" + nextId++, type, ...position };
+      nodes.push(n);
+      selection = { kind: "node", id: n.id };
+      source = null;
+      setFeedback("");
+      paintBoard({ kind: "node", id: n.id });
+    }
+    populatePalette(palette, board, addGate);
     function actPort(target) {
-      const { id, port: numDirection, num } = target.dataset,
-        p = Number(num);
-      if (numDirection === "out") {
+      const { id, port: direction, num } = target.dataset;
+      const p = Number(num),
+        focus = boardFocusKey(target);
+      if (direction === "out") {
         source = source === id ? null : id;
         selection = null;
         setFeedback(source ? t.selected + ": " + source : "");
+        paintSelection(focus);
       } else if (source === null) {
-        const wireIndex = connectedWireIndex(wires, id, p);
-        if (wireIndex >= 0) {
-          selection = { kind: "wire", id: wireIndex };
+        const wire = connectedWireIndex(wires, id, p);
+        if (wire >= 0) {
+          selection = { kind: "wire", id: wire };
           setFeedback("");
+          paintSelection(selection);
         } else {
           selection = null;
           setFeedback(t.sourceFirst);
+          paintSelection(focus);
         }
       } else if (id !== source) {
         snapshot();
@@ -956,20 +1130,23 @@
         source = null;
         selection = null;
         setFeedback(t.connected);
+        paintBoard(focus);
       }
-      paintBoard();
     }
     let drag = null,
       boardFrame = 0;
-    function queueBoardPaint() {
-      if (!boardFrame)
-        boardFrame = requestAnimationFrame(() => {
-          boardFrame = 0;
-          if (board.isConnected) paintBoard();
-        });
+    function flushGateMove(id) {
+      if (boardFrame) cancelAnimationFrame(boardFrame);
+      boardFrame = 0;
+      const node = nodes.find((n) => n.id === id);
+      if (board.isConnected && node) updateGateGeometry(node);
+    }
+    function queueBoardMove(id) {
+      if (!boardFrame) boardFrame = requestAnimationFrame(() => flushGateMove(id));
     }
     board.addEventListener("pointerdown", (e) => {
-      if (drag) return;
+      // Context-menu/secondary pointers must never edit or reconnect circuits.
+      if (e.button !== 0 || drag) return;
       const target = e.target.closest("[data-port]");
       if (target) {
         e.preventDefault();
@@ -984,6 +1161,7 @@
           p = point(board, e);
         selection = { kind: "node", id: n.id };
         source = null;
+        setFeedback("");
         drag = {
           id: n.id,
           pointerId: e.pointerId,
@@ -992,36 +1170,45 @@
           started: false,
         };
         board.setPointerCapture(e.pointerId);
-        paintBoard();
+        paintSelection(selection);
       } else if (wire) {
+        e.preventDefault();
         selection = { kind: "wire", id: Number(wire.dataset.wire) };
         source = null;
-        paintBoard();
+        setFeedback("");
+        paintSelection(selection);
       } else {
         selection = null;
         source = null;
-        paintBoard();
+        setFeedback("");
+        paintSelection();
+        board.focus({ preventScroll: true });
       }
     });
     board.addEventListener("pointermove", (e) => {
-      if (!drag || drag.pointerId !== e.pointerId) return;
-      const n = nodes.find((n) => n.id === drag.id),
-        p = point(board, e);
+      if (!drag || drag.pointerId !== e.pointerId || !board.isConnected) return;
+      const n = nodes.find((n) => n.id === drag.id);
       if (!n) return;
-      const x = clamp(p.x - drag.offsetX, 80, 475),
-        y = clamp(p.y - drag.offsetY, 45, 425);
-      if (!drag.started && Math.hypot(n.x - x, n.y - y) > 3) {
+      const p = point(board, e);
+      const position = {
+        x: clamp(p.x - drag.offsetX, 80, 475),
+        y: clamp(p.y - drag.offsetY, 46, 425),
+      };
+      if (!canPlaceGate(position, nodes, n.id)) return;
+      if (!drag.started && Math.hypot(n.x - position.x, n.y - position.y) > 3) {
         snapshot();
         drag.started = true;
       }
-      if (drag.started && (x !== n.x || y !== n.y)) {
-        n.x = x;
-        n.y = y;
-        queueBoardPaint();
+      if (drag.started && (position.x !== n.x || position.y !== n.y)) {
+        Object.assign(n, position);
+        queueBoardMove(n.id);
       }
     });
     function endDrag(e) {
-      if (drag?.pointerId === e.pointerId) drag = null;
+      if (drag?.pointerId !== e.pointerId) return;
+      if (drag.started) flushGateMove(drag.id);
+      drag = null;
+      updateEditActions();
     }
     for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
       board.addEventListener(event, endDrag);
@@ -1044,10 +1231,16 @@
         e.preventDefault();
         selection = source = null;
         setFeedback("");
-        paintBoard(focus);
+        paintSelection(focus);
         return;
       }
-      if (!focus) return;
+      if (!focus) {
+        if ((e.key === "Delete" || e.key === "Backspace") && selection) {
+          e.preventDefault();
+          deleteSelected();
+        }
+        return;
+      }
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         if (focus.kind === "port") {
@@ -1057,7 +1250,7 @@
         selection = { kind: focus.kind, id: focus.kind === "wire" ? Number(focus.id) : focus.id };
         source = null;
         setFeedback("");
-        paintBoard(focus);
+        paintSelection(focus);
         return;
       }
       if (focus.kind === "port") return;
@@ -1075,12 +1268,14 @@
           e.preventDefault();
           selection = { kind: "node", id: n.id };
           source = null;
-          if (pos.x !== n.x || pos.y !== n.y) {
+          pos.y = Math.max(46, pos.y);
+          if ((pos.x !== n.x || pos.y !== n.y) && canPlaceGate(pos, nodes, n.id)) {
             snapshot();
             Object.assign(n, pos);
+            updateGateGeometry(n);
           }
           setFeedback("");
-          paintBoard(focus);
+          paintSelection(focus);
         }
       }
     });
@@ -1203,24 +1398,43 @@
       hintBox,
       solution
     );
-    workspaces.append(work, scratch);
-    paintBoard();
-    renderSketch();
-    fitSketch();
-    if (typeof ResizeObserver !== "undefined") {
-      sketchObserver = new ResizeObserver(fitSketch);
-      sketchObserver.observe(sketch);
-    } else {
-      sketchResize = fitSketch;
-      window.addEventListener("resize", sketchResize, { passive: true });
-    }
+    return { element: work, connect: paintBoard };
+  }
+  function mount() {
+    const host = document.getElementById("circuit-practice");
+    if (!host) return;
+    const t = words[window.courseLocale] || words.hy,
+      k = keyboardCopy[window.courseLocale] || keyboardCopy.hy,
+      edit = editCopy[window.courseLocale] || editCopy.hy;
+    sketchObserver?.disconnect();
+    sketchObserver = null;
+    if (sketchResize) window.removeEventListener("resize", sketchResize);
+    sketchResize = null;
+    host.replaceChildren();
+    const header = el("div", undefined, "cp-header"),
+      heading = el("h1", t.title);
+    heading.id = "circuit-practice-title";
+    heading.tabIndex = -1;
+    const back = el("a", t.close);
+    back.href = "#circuit-practice-card";
+    back.className = "cta cp-toggle";
+    header.append(heading, back);
+    host.append(header, el("p", t.intro));
+    host.append(createTaskPanel(t, mount));
+    const workspaces = el("div", undefined, "cp-workspaces");
+    host.append(workspaces);
+    const scratchpad = createScratchpad(t, window.courseLocale);
+    const editor = createCircuitEditor(t, k, edit);
+    workspaces.append(editor.element, scratchpad.element);
+    editor.connect();
+    scratchpad.connect();
   }
   let mountedLocale = null;
   window.openCourseCircuit = ({ focus = false } = {}) => {
     if (mountedLocale !== window.courseLocale) {
       // Feedback text belongs to the previous locale; retain the circuit,
       // notes, input bits and undo history while refreshing the UI.
-      feedback = "";
+      feedback = source ? (words[window.courseLocale] || words.hy).selected + ": " + source : "";
       mountedLocale = window.courseLocale;
       mount();
     }

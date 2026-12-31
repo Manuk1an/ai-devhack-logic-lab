@@ -111,7 +111,11 @@ window.events.DOMContentLoaded();
 assert.equal(calls.workshop, 4);
 assert.ok(/connect-src 'none'/.test(html));
 assert.ok(!/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket/.test(source));
-for (const file of ["course/circuit-practice.js", "course/course-logic-lab.js"]) {
+for (const file of [
+  "course/logic-gates.js",
+  "course/circuit-practice.js",
+  "course/course-logic-lab.js",
+]) {
   const code = fs.readFileSync(path.join(root, file), "utf8");
   assert.ok(!/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket/.test(code), file);
   new vm.Script(code, { filename: file });
@@ -119,3 +123,44 @@ for (const file of ["course/circuit-practice.js", "course/course-logic-lab.js"])
 console.log(
   "Standalone source entry points, all three translations, theme, localization redraw, local preferences, policy and offline resource references verified (simulated DOM; not a browser)."
 );
+
+const sharedIndex = html.indexOf('src="course/logic-gates.js"');
+assert.ok(sharedIndex >= 0);
+for (const file of ["course/circuit-practice.js", "course/course-logic-lab.js"]) {
+  assert.ok(
+    sharedIndex < html.indexOf('src="' + file + '"'),
+    file + " must load after shared engine"
+  );
+}
+const shared = require("../course/logic-gates.js");
+assert.deepEqual(shared.gateTypes, ["AND", "OR", "NOT", "XOR", "NAND", "NOR", "XNOR"]);
+const expected = {
+  AND: [0, 0, 0, 1],
+  OR: [0, 1, 1, 1],
+  NOT: [1, 1, 0, 0],
+  XOR: [0, 1, 1, 0],
+  NAND: [1, 1, 1, 0],
+  NOR: [1, 0, 0, 0],
+  XNOR: [1, 0, 0, 1],
+};
+for (const type of shared.gateTypes) {
+  const bits = [
+    [0, 0],
+    [0, 1],
+    [1, 0],
+    [1, 1],
+  ];
+  assert.deepEqual(
+    bits.map(([a, b]) => shared.evaluateGate(type, a, b)),
+    expected[type]
+  );
+}
+assert.throws(() => shared.evaluateGate("toString", 0, 0), /gate/);
+assert.throws(() => shared.evaluateGate("__proto__", 0, 0), /gate/);
+const scriptContext = { window: {} };
+vm.runInNewContext(
+  fs.readFileSync(path.join(root, "course/logic-gates.js"), "utf8"),
+  scriptContext
+);
+assert.equal(scriptContext.window.LogicLabGates.evaluateGate("XOR", 1, 0), 1);
+console.log("Shared gate engine works in CommonJS and classic browser script contexts.");

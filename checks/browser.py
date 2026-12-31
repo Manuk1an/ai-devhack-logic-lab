@@ -3,28 +3,80 @@
 Run with python3 checks/browser.py after installing Playwright; set
 CHROMIUM_EXECUTABLE to a trusted local Chromium binary when necessary.
 """
-import functools
-import http.server
 import os
 from pathlib import Path
+import sys
 import threading
-
-from playwright.sync_api import sync_playwright
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from scripts.serve import ASSETS, make_server
 
 
-class QuietHandler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *_args):
-        pass
+class RequestPolicy:
+    """Allow only the selected server origin or explicitly approved files."""
+
+    def __init__(self, entry_url):
+        entry = urlsplit(entry_url)
+        self.origin = None
+        self.file_paths = frozenset()
+        if (entry.scheme == "http" and entry.hostname == "127.0.0.1"
+                and entry.port and entry.netloc == f"127.0.0.1:{entry.port}"):
+            self.origin = (entry.scheme, entry.netloc)
+        elif entry.scheme == "file" and not entry.netloc:
+            # A standalone offline HTML preview may load itself only.
+            paths = {entry.path}
+            # Opening the project's index.html can additionally load precisely
+            # the reviewed local site assets. Arbitrary local files are denied.
+            project_index = urlsplit((ROOT / "index.html").as_uri()).path
+            if entry.path == project_index:
+                paths.update(
+                    urlsplit((ROOT / asset.lstrip("/")).as_uri()).path for asset in ASSETS
+                )
+            self.file_paths = frozenset(paths)
+        else:
+            raise ValueError("Unapproved Logic Lab test entry URL")
+
+    def allows(self, url):
+        try:
+            target = urlsplit(url)
+        except ValueError:
+            return False
+        if target.scheme in ("http", "https"):
+            return (target.scheme, target.netloc) == self.origin
+        if target.scheme == "file":
+            return not target.netloc and target.path in self.file_paths
+        # Embedded image data URLs create no connection to another service.
+        return url.startswith("data:image/")
+
+
+def guard_requests(context, entry_url, blocked):
+    policy = RequestPolicy(entry_url)
+
+    def observe(request):
+        if not policy.allows(request.url):
+            blocked.append(request.url)
+
+    def route_request(route):
+        if policy.allows(route.request.url):
+            route.continue_()
+        else:
+            route.abort("blockedbyclient")
+
+    # Observe all pages in the browser context, not just the main document.
+    # Also abort unexpected network requests before sending them.
+    context.on("request", observe)
+    context.route("**/*", route_request)
+    return observe, route_request
 
 
 def verify(page, url, width, height):
     errors = []
     external = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.on("request", lambda request: external.append(request.url)
-            if not request.url.startswith(("http://127.0.0.1:", "file:", "data:")) else None)
+    guard_requests(page.context, url, external)
     page.goto(url, wait_until="load")
     page.locator(".cp-board").wait_for()
     page.select_option("#language", "en")
@@ -96,9 +148,49 @@ def verify(page, url, width, height):
     print(f"Passed {width}x{height}: real pointer editing, undo, language, notes, signals, themes, layout and errors.")
 
 
+def verify_external_port_guard(browser, allowed_url):
+    """A second local listener must not receive the test browser request."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from playwright.sync_api import Error
+
+    received = []
+
+    class ProbeHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            received.append(self.path)
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *_args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), ProbeHandler) as probe:
+        worker = threading.Thread(target=probe.serve_forever, daemon=True)
+        worker.start()
+        destination = f"http://127.0.0.1:{probe.server_port}/probe"
+        context = browser.new_context(service_workers="block")
+        blocked = []
+        try:
+            guard_requests(context, allowed_url, blocked)
+            page = context.new_page()
+            try:
+                page.goto(destination, timeout=10000)
+            except Error:
+                # Aborted before transmission; verify both the recorded URL
+                # and the independent listener below rather than the error text.
+                pass
+            assert blocked == [destination], blocked
+            assert not received, received
+        finally:
+            context.close()
+            probe.shutdown()
+        print("Passed request guard: another loopback port was recorded and blocked before arrival.")
+
+
 def main():
-    handler = functools.partial(QuietHandler, directory=str(ROOT))
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+    from playwright.sync_api import sync_playwright
+
+    with make_server(0) as server:
         worker = threading.Thread(target=server.serve_forever, daemon=True)
         worker.start()
         url = f"http://127.0.0.1:{server.server_port}/"
@@ -107,9 +199,11 @@ def main():
                 binary = os.environ.get("CHROMIUM_EXECUTABLE")
                 launch = {"executable_path": binary} if binary else {}
                 browser = playwright.chromium.launch(**launch)
+                verify_external_port_guard(browser, url)
                 for width, height in [(1363, 936), (820, 1180), (393, 852)]:
                     context = browser.new_context(viewport={"width": width, "height": height},
-                                                  is_mobile=width < 500, has_touch=width < 500)
+                                                  is_mobile=width < 500, has_touch=width < 500,
+                                                  service_workers="block")
                     page = context.new_page()
                     verify(page, url, width, height)
                     context.close()
@@ -118,12 +212,16 @@ def main():
                 if screenshot_dir:
                     Path(screenshot_dir).mkdir(parents=True, exist_ok=True)
                     for width, height in [(1363, 936), (393, 852)]:
-                        page = browser.new_page(viewport={"width": width, "height": height})
+                        page = browser.new_page(viewport={"width": width, "height": height},
+                                                service_workers="block")
+                        external = []
+                        guard_requests(page.context, url, external)
                         page.goto(url)
                         page.locator(".cp-board").wait_for()
                         page.screenshot(path=str(Path(screenshot_dir) / f"home-{width}.png"))
                         page.locator(".cp-edit-tools").scroll_into_view_if_needed()
                         page.screenshot(path=str(Path(screenshot_dir) / f"workshop-{width}.png"))
+                        assert not external, external
                         page.close()
                 browser.close()
         finally:
