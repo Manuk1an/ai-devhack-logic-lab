@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="hy" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="An interactive, multilingual digital logic workshop for learning Boolean circuits and binary addition."
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>Logic Lab · AI DevHack</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="course/circuit-practice.css" />
+    <link rel="stylesheet" href="course/course-logic-lab.css" />
+    <script defer src="app.js"></script>
+    <script defer src="course/circuit-practice.js"></script>
+    <script defer src="course/course-logic-lab.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main" data-i18n="skip">Անցնել բովանդակությանը</a>
+    <header class="topbar">
+      <div class="nav-shell">
+        <a class="brand" href="#main" aria-label="Logic Lab"
+          ><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span
+          ><span>Logic<strong>Lab</strong><small>AI DevHack</small></span></a
+        >
+        <nav class="nav-links" aria-label="Sections" data-label="nav">
+          <a href="#learn" data-i18n="learn">Սովորել</a
+          ><a href="#circuit-practice-card" data-i18n="practice">Կառուցել</a>
+        </nav>
+        <div class="preferences">
+          <label class="sr-only" for="language" data-i18n="language">Լեզու</label>
+          <select id="language">
+            <option value="hy" lang="hy">Հայերեն</option>
+            <option value="en" lang="en">English</option>
+            <option value="ru" lang="ru">Русский</option>
+          </select>
+          <button id="theme" type="button" aria-pressed="false" data-i18n="dark">Մուգ տեսք</button>
+        </div>
+      </div>
+    </header>
+    <main id="main" class="page">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <span class="kicker" data-i18n="kicker">ԹՎԱՅԻՆ ՏՐԱՄԱԲԱՆՈՒԹՅՈՒՆ · 01</span>
+          <h1 id="hero-title" data-i18n="headline">Սովորիր սխեմաներ՝ կառուցելով։</h1>
+          <p data-i18n="intro">
+            Միացրու տրամաբանական տարրերը, փոխիր մուտքային բիթերը և տես, թե ինչպես է առաջանում
+            արդյունքը։
+          </p>
+          <div class="hero-actions">
+            <a class="primary cta" href="#circuit-practice-card" data-i18n="start">Սկսել կառուցել</a
+            ><a class="secondary cta" href="#learn" data-i18n="explore">Փորձել տարրերը</a>
+          </div>
+        </div>
+        <svg class="hero-diagram" viewBox="0 0 340 230" role="img" aria-labelledby="diagram-title">
+          <title id="diagram-title" data-i18n="diagram">AND տարրի օրինակ</title>
+          <g class="hero-grid" fill="none">
+            <path
+              d="M10 32H330 M10 67H330 M10 102H330 M10 137H330 M10 172H330 M10 207H330 M30 12V218 M65 12V218 M100 12V218 M135 12V218 M170 12V218 M205 12V218 M240 12V218 M275 12V218 M310 12V218"
+            />
+          </g>
+          <g fill="none" class="hero-wires">
+            <path d="M52 77H132" />
+            <path d="M52 153H132" />
+            <path d="M222 115H291" />
+          </g>
+          <g class="hero-node">
+            <rect x="10" y="60" width="44" height="34" rx="7" />
+            <rect x="10" y="136" width="44" height="34" rx="7" />
+            <rect x="289" y="98" width="44" height="34" rx="7" />
+            <path d="M132 57H174A58 58 0 0 1 174 173H132Z" />
+          </g>
+          <g class="hero-text" text-anchor="middle">
+            <text x="32" y="82">1</text>
+            <text x="32" y="158">1</text>
+            <text x="311" y="120">1</text>
+            <text x="175" y="121">AND</text>
+            <text x="32" y="48">A</text>
+            <text x="32" y="126">B</text>
+            <text x="311" y="87">Y</text>
+          </g>
+          <circle cx="87" cy="77" r="4" class="hero-pulse" />
+          <circle cx="87" cy="153" r="4" class="hero-pulse" />
+          <circle cx="255" cy="115" r="4" class="hero-pulse" />
+        </svg>
+      </section>
+      <section id="learn" class="learn-section">
+        <div class="section-title">
+          <div>
+            <span class="kicker" data-i18n="step1">01 · ՓՈՐՁԻՐ</span>
+            <h2 data-i18n="learnTitle">Տրամաբանական տարրեր</h2>
+          </div>
+          <p data-i18n="learnHint">Փոխիր մուտքերը՝ տեսնելու արդյունքը։</p>
+        </div>
+        <div id="lesson" class="lab-grid">
+          <div class="lab-slot">
+            <h2>
+              <span id="topic-logical-operators" data-i18n="gateTitle">7 տրամաբանական տարր</span>
+            </h2>
+            <p data-i18n="gateIntro">Փորձիր AND, OR, NOT, XOR, NAND, NOR և XNOR տարրերը։</p>
+          </div>
+          <div class="lab-slot">
+            <h2><span id="topic-half-adder" data-i18n="halfTitle">Half Adder</span></h2>
+            <p data-i18n="halfIntro">Գումարիր երկու առանձին բիթ։</p>
+          </div>
+          <div class="lab-slot">
+            <h2><span id="topic-full-adder" data-i18n="fullTitle">Full Adder</span></h2>
+            <p data-i18n="fullIntro">Գումարիր երկու բիթ՝ հաշվի առնելով մուտքային փոխանցումը։</p>
+          </div>
+        </div>
+      </section>
+      <section id="circuit-practice-card" class="section-title">
+        <div>
+          <span class="kicker" data-i18n="step2">02 · ԿԱՌՈՒՑԻՐ</span>
+          <h2 data-i18n="workTitle">Ստուգիր գիտելիքներդ</h2>
+        </div>
+        <p data-i18n="workHint">Կառուցիր կամ գծիր, ապա ստուգիր բոլոր հնարավոր մուտքերը։</p>
+      </section>
+      <section id="circuit-practice" aria-labelledby="circuit-practice-title"></section>
+      <footer class="footer">
+        <span>Logic Lab · AI DevHack</span
+        ><span data-i18n="privacy">Առանց հաշվի կամ տվյալների հավաքագրման։</span
+        ><a href="#main" data-i18n="top">Դեպի վեր</a>
+      </footer>
+    </main>
+  </body>
+</html>

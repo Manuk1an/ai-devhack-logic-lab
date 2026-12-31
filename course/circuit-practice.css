@@ -1,0 +1,394 @@
+#circuit-practice:not([hidden]) {
+  scroll-margin-top: 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--card);
+  padding: clamp(0.8rem, 2.5vw, 1.4rem);
+  margin: 0;
+  min-width: 0;
+}
+.cp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+.cp-header h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 4vw, 2.8rem);
+  overflow-wrap: anywhere;
+}
+.cp-header a {
+  margin-top: 0;
+  min-height: 44px;
+  background: var(--mint);
+  color: var(--bg);
+  font-weight: 750;
+}
+.cp-task,
+.cp-work {
+  margin-top: 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: clamp(0.65rem, 2vw, 1rem);
+  background: var(--bg);
+  min-width: 0;
+}
+.cp-work h3 {
+  margin: 0.2rem 0;
+}
+.cp-workspaces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1rem;
+  align-items: start;
+}
+.cp-workspaces > .cp-work {
+  margin: 0;
+}
+/* Give both workspaces the full available width at every breakpoint. */
+.cp-workspaces > .cp-work {
+  inline-size: 100%;
+}
+.cp-expression {
+  display: block;
+  font-size: clamp(1.06rem, 3.3vw, 1.6rem);
+  padding: 0.75rem;
+  background: var(--well);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-weight: 750;
+}
+.cp-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0.6rem 0;
+}
+.cp-actions button,
+.cp-actions select {
+  min-height: 44px;
+}
+.cp-actions select {
+  font: inherit;
+  color: var(--text);
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+}
+.cp-muted {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.cp-scratch,
+.cp-board {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  touch-action: none;
+  user-select: none;
+  overflow: hidden;
+}
+.cp-scratch {
+  height: clamp(280px, 42vw, 520px);
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 20px 20px;
+  cursor: crosshair;
+}
+.cp-stroke {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cp-palette {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin: 0.8rem 0;
+}
+.cp-palette-item {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.2rem;
+  font-size: 0.85rem;
+  font-weight: 750;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.cp-palette-item svg {
+  display: block;
+  width: 100%;
+  max-width: 70px;
+  height: auto;
+}
+.cp-palette-item.cp-dragging {
+  border-color: var(--mint);
+  color: var(--mint);
+  cursor: grabbing;
+}
+.cp-gate {
+  fill: var(--well);
+  stroke: var(--text);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+.cp-xor {
+  fill: none;
+}
+.cp-grid-dot {
+  fill: var(--line);
+}
+.cp-terminal {
+  fill: var(--well);
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.cp-board-label {
+  fill: var(--text);
+  font:
+    700 13px system-ui,
+    sans-serif;
+}
+.cp-node-hit {
+  fill: transparent;
+  stroke: transparent;
+  cursor: grab;
+}
+.cp-node.cp-selected .cp-node-hit {
+  fill: var(--well);
+  stroke: var(--mint);
+  stroke-dasharray: 4 3;
+}
+.cp-pin {
+  stroke: var(--text);
+  stroke-width: 2.5;
+  fill: none;
+}
+.cp-port {
+  cursor: crosshair;
+}
+.cp-port-hit {
+  fill: transparent;
+  stroke: none;
+}
+.cp-port-dot {
+  fill: var(--bg);
+  stroke: var(--mint);
+  stroke-width: 2.5;
+}
+.cp-port.cp-active .cp-port-dot {
+  fill: var(--mint);
+  stroke: var(--text);
+  stroke-width: 3;
+}
+.cp-port:focus .cp-port-dot {
+  stroke: var(--blue);
+  stroke-width: 4;
+}
+.cp-wire-line {
+  stroke: var(--muted);
+  stroke-width: 2.5;
+  fill: none;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.cp-wire-hit {
+  stroke: transparent;
+  stroke-width: 14;
+  fill: none;
+  cursor: pointer;
+}
+.cp-wire.cp-selected .cp-wire-line {
+  stroke-width: 4;
+}
+.cp-check {
+  background: var(--mint);
+  color: var(--bg);
+  font-weight: 750;
+}
+.cp-status {
+  display: block;
+  overflow-wrap: anywhere;
+  min-height: 1.4rem;
+}
+.cp-status.cp-good {
+  color: var(--mint);
+  font-weight: 750;
+}
+.cp-status.cp-bad {
+  color: var(--text);
+  font-weight: 750;
+}
+.cp-feedback {
+  background: var(--well);
+  border-radius: 0.5rem;
+  padding: 0.65rem;
+  margin: 0.6rem 0;
+}
+.cp-feedback p {
+  margin: 0.3rem 0;
+}
+@media (max-width: 600px) {
+  .cp-palette {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cp-board-label {
+    font-size: 15px;
+  }
+}
+
+/* Keep programmatic focus for keyboard navigation, without framing the static title. */
+#circuit-practice-title:focus {
+  outline: none;
+}
+
+.cp-signals {
+  min-inline-size: 0;
+  margin: 0.65rem 0;
+  padding: 0.45rem 0.65rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.cp-signals legend {
+  padding-inline: 0.35rem;
+  font-weight: 700;
+}
+.cp-signal-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.cp-signal-buttons button {
+  min-height: 44px;
+  min-width: 4.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.cp-signal-buttons button[aria-pressed="true"] {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.cp-wire-high .cp-wire-line {
+  stroke: #42a7e9;
+}
+
+.cp-notes {
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+.cp-notes label {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 0.45rem;
+}
+.cp-notes textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-block-size: 9rem;
+  resize: vertical;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: max(1rem, 16px);
+  line-height: 1.5;
+}
+.cp-notes textarea:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.cp-notes p {
+  margin: 0.4rem 0;
+}
+
+/* Keyboard focus stays visible on SVG controls after the board is redrawn. */
+.cp-board:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+.cp-node-hit:focus-visible {
+  outline: none;
+  stroke: var(--blue);
+  stroke-width: 3;
+}
+.cp-wire:focus-visible {
+  outline: none;
+}
+.cp-wire:focus-visible .cp-wire-hit {
+  stroke: var(--text);
+  stroke-width: 8;
+  stroke-dasharray: 6 4;
+  opacity: 0.65;
+}
+
+/* Editing controls stay immediately above the drawing surface on all devices. */
+.cp-edit-tools {
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  padding: 0.65rem 0.8rem;
+  margin: 0.65rem 0;
+  background: var(--bg);
+}
+.cp-edit-tools > p {
+  margin: 0.25rem 0 0.45rem;
+}
+.cp-edit-tools .cp-actions {
+  margin: 0.45rem 0 0;
+}
+.cp-edit-selection {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--mint);
+  overflow-wrap: anywhere;
+}
+.cp-edit-danger:not(:disabled) {
+  border-color: #aa3c39;
+  color: #aa3c39;
+  background: var(--card);
+}
+[data-theme="dark"] .cp-edit-danger:not(:disabled) {
+  border-color: #ffaba7;
+  color: #ffaba7;
+}
+.cp-edit-tools button:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+.cp-wire.cp-selected .cp-wire-line {
+  stroke: var(--mint);
+  stroke-width: 5;
+  stroke-dasharray: 9 4;
+}
+.cp-node.cp-selected .cp-node-hit {
+  stroke-width: 3;
+}
+@media (max-width: 550px) {
+  .cp-edit-tools .cp-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cp-edit-tools button {
+    white-space: normal;
+    line-height: 1.2;
+  }
+}
