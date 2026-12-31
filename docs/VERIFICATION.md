@@ -31,3 +31,28 @@ This standalone source release is derived from the AI DevHack logic teaching mod
 - Reviewed desktop homepage and mobile workshop screenshots. This is browser emulation,
   not physical-device or comprehensive accessibility testing.
 - The owner approved MIT licensing and public release of this separate project.
+
+## Independent code-review follow-up (unpublished)
+
+The owner's 20-item review was audited against the public commit named in
+[CODE-REVIEW.md](CODE-REVIEW.md). All 20 were addressed in the preview, including the
+navigation label correction (#10), which deliberately does not close or clear the editor.
+The five highest-priority defects were independently reproduced in baseline Chromium.
+
+Final integration results:
+
+- `npm test` passed the independently expected gate/adder truth tables, 21 named
+  locale entries, 300 seeded generated expressions with 2,400 truth rows, circuit
+  editing/keyboard/placement/cycle/unknown-signal tests, shared evaluator, and eight
+  local server/request-policy tests.
+- `checks/browser.py` passed 1363 × 936, 820 × 1180, and touch-emulated 393 × 852.
+  Another loopback port was blocked and received zero requests.
+- `checks/browser-circuit.py` passed the same three viewports, covering gate/wire
+  selection, right click, placement, editor undo, independent scratch/notes/difficulty,
+  unknown signals, retained DOM identity and mobile touch.
+- `checks/browser-demos.py` passed desktop and touch-mobile tests, preserving
+  state/all three locales, truth-table DOM rows and correctly directed Cin overlays.
+- Prettier check passed for all HTML, JS, CSS, and JSON source.
+- Reviewed desktop and mobile screenshots. Physical devices were not tested.
+- Public GitHub main and the original AI DevHack site remain unchanged; this follow-up
+  is an unpublished source snapshot awaiting the owner's decision.

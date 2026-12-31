@@ -392,3 +392,41 @@
     line-height: 1.2;
   }
 }
+
+/* Unknown is a third state, not the valid low signal. Dashes and legend
+   preserve the distinction without depending on a learner's color vision. */
+.cp-wire-unknown .cp-wire-line,
+.cp-wire.cp-selected.cp-wire-unknown .cp-wire-line {
+  stroke: #aa3c39;
+  stroke-dasharray: 3 6;
+}
+[data-theme="dark"] .cp-wire-unknown .cp-wire-line,
+[data-theme="dark"] .cp-wire.cp-selected.cp-wire-unknown .cp-wire-line {
+  stroke: #ffaba7;
+}
+.cp-signal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+.cp-signal-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.cp-signal-key i {
+  width: 1.6rem;
+  border-top: 3px solid var(--muted);
+}
+.cp-signal-key-high i {
+  border-top-color: #42a7e9;
+}
+.cp-signal-key-unknown i {
+  border-top: 3px dashed #aa3c39;
+}
+[data-theme="dark"] .cp-signal-key-unknown i {
+  border-top-color: #ffaba7;
+}

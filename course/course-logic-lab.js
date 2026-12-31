@@ -1,47 +1,51 @@
 (() => {
   "use strict";
 
+  const { evaluateGate } =
+    typeof module !== "undefined" && module.exports
+      ? require("./logic-gates.js")
+      : window.LogicLabGates;
+  const forGate =
+    (name) =>
+    (...bits) =>
+      evaluateGate(name, ...bits);
+
   const gates = {
-    AND: { evaluate: (a, b) => a & b, formula: "A · B", logical: "A && B", bitwise: "A & B" },
-    OR: { evaluate: (a, b) => a | b, formula: "A + B", logical: "A || B", bitwise: "A | B" },
-    NOT: { evaluate: (a) => 1 - a, formula: "¬A", logical: "!A", bitwise: "~A" },
-    XOR: { evaluate: (a, b) => a ^ b, formula: "A ⊕ B", logical: "(!A != !B)", bitwise: "A ^ B" },
+    AND: { evaluate: forGate("AND"), formula: "A · B", logical: "A && B", bitwise: "A & B" },
+    OR: { evaluate: forGate("OR"), formula: "A + B", logical: "A || B", bitwise: "A | B" },
+    NOT: { evaluate: forGate("NOT"), formula: "¬A", logical: "!A", bitwise: "~A" },
+    XOR: { evaluate: forGate("XOR"), formula: "A ⊕ B", logical: "(!A != !B)", bitwise: "A ^ B" },
     NAND: {
-      evaluate: (a, b) => 1 - (a & b),
+      evaluate: forGate("NAND"),
       formula: "¬(A · B)",
       logical: "!(A && B)",
       bitwise: "~(A & B)",
     },
     NOR: {
-      evaluate: (a, b) => 1 - (a | b),
+      evaluate: forGate("NOR"),
       formula: "¬(A + B)",
       logical: "!(A || B)",
       bitwise: "~(A | B)",
     },
     XNOR: {
-      evaluate: (a, b) => 1 - (a ^ b),
+      evaluate: forGate("XNOR"),
       formula: "¬(A ⊕ B)",
       logical: "(!A == !B)",
       bitwise: "~(A ^ B)",
     },
   };
-  const half = (a, b) => ({ sum: a ^ b, carry: a & b });
+  const half = (a, b) => ({ sum: evaluateGate("XOR", a, b), carry: evaluateGate("AND", a, b) });
   const full = (a, b, c) => {
     const first = half(a, b),
       second = half(first.sum, c);
     return {
       sum: second.sum,
-      carry: first.carry | second.carry,
+      carry: evaluateGate("OR", first.carry, second.carry),
       intermediate: first.sum,
       carry1: first.carry,
       carry2: second.carry,
     };
   };
-  if (typeof document === "undefined") {
-    if (typeof module !== "undefined") module.exports = { gates, half, full };
-    return;
-  }
-
   const copy = {
     hy: {
       title: "Փորձիր տրամաբանական տարրերը",
@@ -63,15 +67,15 @@
       inactive: "0՝ ազդանշան չկա",
       sum: "Sum (գումարի բիթ)",
       carry: "Carry (փոխանցում)",
-      descs: [
-        "Ելքը 1 է միայն երբ երկու մուտքն էլ 1 են։",
-        "Ելքը 1 է, երբ առնվազն մեկ մուտքը 1 է։",
-        "Շրջում է մուտքի արժեքը։",
-        "Ելքը 1 է, երբ մուտքերը տարբեր են։",
-        "AND-ի շրջված ելքը։",
-        "OR-ի շրջված ելքը։",
-        "Ելքը 1 է, երբ մուտքերը հավասար են։",
-      ],
+      descs: {
+        AND: "Ելքը 1 է միայն երբ երկու մուտքն էլ 1 են։",
+        OR: "Ելքը 1 է, երբ առնվազն մեկ մուտքը 1 է։",
+        NOT: "Շրջում է մուտքի արժեքը։",
+        XOR: "Ելքը 1 է, երբ մուտքերը տարբեր են։",
+        NAND: "AND-ի շրջված ելքը։",
+        NOR: "OR-ի շրջված ելքը։",
+        XNOR: "Ելքը 1 է, երբ մուտքերը հավասար են։",
+      },
     },
     en: {
       title: "Explore logic gates",
@@ -93,15 +97,15 @@
       inactive: "0: inactive wire",
       sum: "Sum (low bit)",
       carry: "Carry (high bit)",
-      descs: [
-        "Output is 1 only when both inputs are 1.",
-        "Output is 1 when at least one input is 1.",
-        "Inverts the input.",
-        "Output is 1 when inputs differ.",
-        "Inverted AND.",
-        "Inverted OR.",
-        "Output is 1 when inputs match.",
-      ],
+      descs: {
+        AND: "Output is 1 only when both inputs are 1.",
+        OR: "Output is 1 when at least one input is 1.",
+        NOT: "Inverts the input.",
+        XOR: "Output is 1 when inputs differ.",
+        NAND: "Inverted AND.",
+        NOR: "Inverted OR.",
+        XNOR: "Output is 1 when inputs match.",
+      },
     },
     ru: {
       title: "Исследуйте логические элементы",
@@ -123,17 +127,29 @@
       inactive: "0: неактивный сигнал",
       sum: "Sum (бит суммы)",
       carry: "Carry (перенос)",
-      descs: [
-        "Выход равен 1 только при двух единицах.",
-        "Выход равен 1 при хотя бы одной единице.",
-        "Инвертирует вход.",
-        "Выход равен 1 при разных входах.",
-        "Инверсия AND.",
-        "Инверсия OR.",
-        "Выход равен 1 при одинаковых входах.",
-      ],
+      descs: {
+        AND: "Выход равен 1 только при двух единицах.",
+        OR: "Выход равен 1 при хотя бы одной единице.",
+        NOT: "Инвертирует вход.",
+        XOR: "Выход равен 1 при разных входах.",
+        NAND: "Инверсия AND.",
+        NOR: "Инверсия OR.",
+        XNOR: "Выход равен 1 при одинаковых входах.",
+      },
     },
   };
+  function gateDescription(locale, name) {
+    return (Object.hasOwn(copy, locale) ? copy[locale] : copy.hy).descs[name];
+  }
+  if (typeof document === "undefined") {
+    if (typeof module !== "undefined") module.exports = { gates, half, full, gateDescription };
+    return;
+  }
+
+  // The lesson cards are rebuilt in a new language, but the experiments are not reset.
+  const gateState = { selected: "AND", inputs: [0, 0] };
+  const halfInputs = [0, 0];
+  const fullInputs = [0, 0, 0];
   const element = (tag, value, className) => {
     const node = document.createElement(tag);
     if (value !== undefined) node.textContent = value;
@@ -255,9 +271,11 @@
     wire(s, "M148 75 H177 V54 H217", p);
     wire(s, "M177 75 V126 H208", p);
     junction(s, 177, 75, p);
-    wire(s, "M42 235 H191 V78 H217", c);
-    wire(s, "M191 138 V150 H208", c);
-    junction(s, 191, 138, c);
+    // Split Cin at the AND branch so no animated segment doubles back over another.
+    wire(s, "M42 235 H191 V150", c);
+    wire(s, "M191 150 V78 H217", c);
+    wire(s, "M191 150 H208", c);
+    junction(s, 191, 150, c);
     port(s, 3, 230, "Cin", c);
     symbol(s, "XOR", 208, 66);
     symbol(s, "AND", 208, 138);
@@ -341,7 +359,7 @@
       },
     };
   }
-  function table(headers, rows, current, t) {
+  function table(headers, rows, t) {
     const out = element("table", undefined, "logic-table");
     out.append(element("caption", t.table));
     const head = element("thead"),
@@ -354,14 +372,30 @@
     head.append(hr);
     out.append(head);
     const body = element("tbody");
-    rows.forEach((row, i) => {
+    const bodyRows = rows.map((row) => {
       const tr = element("tr");
-      if (i === current) tr.className = "logic-current";
       row.forEach((v) => tr.append(element("td", String(v))));
       body.append(tr);
+      return tr;
     });
     out.append(body);
-    return out;
+    let activeRow = null;
+    return {
+      element: out,
+      highlight(index) {
+        const next = bodyRows[index];
+        if (activeRow === next) return;
+        if (activeRow) {
+          activeRow.classList.remove("logic-current");
+          activeRow.removeAttribute("aria-current");
+        }
+        if (next) {
+          next.classList.add("logic-current");
+          next.setAttribute("aria-current", "true");
+        }
+        activeRow = next;
+      },
+    };
   }
   function gateLab(t) {
     const wrap = section(t.title, t.intro),
@@ -373,6 +407,7 @@
       opt.value = name;
       select.append(opt);
     });
+    select.value = gateState.selected;
     selector.append(select);
     const gallery = element("div", undefined, "logic-gallery");
     const previews = names.map((name) => {
@@ -407,13 +442,15 @@
       gallery.append(b);
       return b;
     });
-    const values = [0, 0],
+    const values = gateState.inputs,
       visual = element("div", undefined, "logic-diagram"),
       info = element("div", undefined, "logic-info");
     const result = element("output", undefined, "logic-result");
     result.setAttribute("aria-live", "polite");
     const truth = element("div", undefined, "logic-table-wrap");
     const controls = bitControls(["A", "B"], t, values, paint);
+    let tableType = null;
+    let gateTruthTable = null;
     function paint() {
       const type = select.value,
         g = gates[type],
@@ -426,34 +463,38 @@
         button.setAttribute("aria-pressed", String(names[i] === type))
       );
       updateDiagrams(visual, [gateDiagram(type, a, b, y)]);
-      result.textContent = t.output + ": Y = " + y + " · " + t.descs[names.indexOf(type)];
-      info.replaceChildren(
-        ...[
-          [t.formula, g.formula],
-          [t.logical, g.logical],
-          [t.bitwise, g.bitwise],
-        ].map(([k, v]) => {
-          const p = element("p", k + ": ");
-          p.append(element("code", v));
-          return p;
-        })
-      );
-      const combos = single
-        ? [[0], [1]]
-        : [
-            [0, 0],
-            [0, 1],
-            [1, 0],
-            [1, 1],
-          ];
-      truth.replaceChildren(
-        table(
+      gateState.selected = type;
+      result.textContent =
+        t.output + ": Y = " + y + " · " + gateDescription(window.courseLocale, type);
+      if (tableType !== type) {
+        info.replaceChildren(
+          ...[
+            [t.formula, g.formula],
+            [t.logical, g.logical],
+            [t.bitwise, g.bitwise],
+          ].map(([k, v]) => {
+            const p = element("p", k + ": ");
+            p.append(element("code", v));
+            return p;
+          })
+        );
+        const combos = single
+          ? [[0], [1]]
+          : [
+              [0, 0],
+              [0, 1],
+              [1, 0],
+              [1, 1],
+            ];
+        gateTruthTable = table(
           single ? ["A", "Y"] : ["A", "B", "Y"],
           combos.map((row) => [...row, g.evaluate(...row)]),
-          single ? a : a * 2 + b,
           t
-        )
-      );
+        );
+        truth.replaceChildren(gateTruthTable.element);
+        tableType = type;
+      }
+      gateTruthTable.highlight(single ? a : a * 2 + b);
     }
     select.addEventListener("change", paint);
     wrap.append(
@@ -471,13 +512,25 @@
   }
   function adderLab(t, isFull) {
     const wrap = section(isFull ? t.full : t.half, t.adderIntro);
-    const values = isFull ? [0, 0, 0] : [0, 0],
+    const values = isFull ? fullInputs : halfInputs,
       labels = isFull ? ["A", "B", "Cin"] : ["A", "B"];
     const visual = element("div", undefined, "logic-diagram"),
       truth = element("div", undefined, "logic-table-wrap");
     const result = element("output", undefined, "logic-result");
     result.setAttribute("aria-live", "polite");
     const controls = bitControls(labels, t, values, paint);
+    const combinations = Array.from({ length: 2 ** values.length }, (_, i) =>
+      labels.map((_, j) => (i >> (values.length - 1 - j)) & 1)
+    );
+    const adderTruthTable = table(
+      [...labels, "Sum", "Carry"],
+      combinations.map((row) => {
+        const q = isFull ? full(...row) : half(...row);
+        return [...row, q.sum, q.carry];
+      }),
+      t
+    );
+    truth.append(adderTruthTable.element);
     function paint() {
       controls.paint();
       const [a, b, c = 0] = values,
@@ -500,20 +553,7 @@
         (isFull ? " + " + c : "") +
         " = " +
         (r.carry * 2 + r.sum);
-      const combinations = Array.from({ length: 2 ** values.length }, (_, i) =>
-        labels.map((_, j) => (i >> (values.length - 1 - j)) & 1)
-      );
-      truth.replaceChildren(
-        table(
-          [...labels, "Sum", "Carry"],
-          combinations.map((row) => {
-            const q = isFull ? full(...row) : half(...row);
-            return [...row, q.sum, q.carry];
-          }),
-          values.reduce((n, v) => n * 2 + v, 0),
-          t
-        )
-      );
+      adderTruthTable.highlight(values.reduce((n, v) => n * 2 + v, 0));
     }
     wrap.append(
       controls.group,

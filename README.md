@@ -17,15 +17,16 @@ The lab runs on the client. There is no account, analytics service, network API,
 
 ## Quick start
 
-Use any modern browser. Open `index.html` directly or serve the directory:
+Use any modern browser. Open `index.html` directly or serve the explicitly allowlisted web assets using Python 3:
 
 ```sh
-python3 -m http.server 8080 --bind 127.0.0.1
+npm start
+# or: python3 scripts/serve.py
 ```
 
-Then open http://localhost:8080.
+Then open http://127.0.0.1:8080/. The server binds only to loopback and does not serve unrelated files. Restart it after editing source files.
 
-No npm install, build step, or API key is required at runtime. To run the independent logic-engine regression checks with Node.js 18 or later:
+No npm install, build step, or API key is required at runtime. To run the independent regression checks with Node.js 18 or later and Python 3:
 
 ```sh
 npm test
@@ -33,13 +34,15 @@ npm test
 
 ### Optional browser integration tests
 
-The Node tests need no dependencies. To run the optional real-browser checks, install
+The Node and server regression tests need no third-party dependencies. To run the optional real-browser checks, install
 Python Playwright and its Chromium browser in your own development environment:
 
 ```sh
 python3 -m pip install playwright
 python3 -m playwright install chromium
 python3 checks/browser.py
+python3 checks/browser-circuit.py
+python3 checks/browser-demos.py
 ```
 
 Alternatively supply an installed compatible Chromium executable with the
@@ -53,14 +56,16 @@ Use Tab to focus palette buttons, gates, wires or connection points. Use Enter o
 ## Structure
 
 - `index.html`, `app.js`, `style.css`: standalone interface, localization, theme.
+- `course/logic-gates.js`: shared, dependency-free one-bit Boolean operations.
 - `course/course-logic-lab.*`: truth tables, gate and adder demonstrations.
 - `course/circuit-practice.*`: expression generation, circuit engine and visual workspace.
-- `checks/`: deterministic truth-table checks and seeded circuit regression tests.
+- `scripts/serve.py`: isolated loopback static asset server.
+- `checks/`: deterministic truth-table checks, seeded circuit and server regression tests, and optional browser checks.
 
 The project is an independent educational workshop extracted from AI DevHack, not a mirror of the full private course or production service. Exercises are generated from Boolean operations; it contains no lecture recordings, private lesson transcripts, production credentials, student records or production quiz answer bank.
 
 See [architecture](docs/ARCHITECTURE.md), [verification](docs/VERIFICATION.md),
-and [security and privacy](SECURITY.md).
+[independent review follow-up](docs/CODE-REVIEW.md), and [security and privacy](SECURITY.md).
 
 ## Contributing
 

@@ -4,8 +4,8 @@
   "private": true,
   "description": "Accessible multilingual Boolean circuit practice and interactive digital logic labs",
   "scripts": {
-    "test": "node checks/course-logic-lab.cjs && node checks/circuit-practice.cjs && node checks/standalone.cjs",
-    "start": "python3 -m http.server 8080 --bind 127.0.0.1"
+    "test": "node checks/course-logic-lab.cjs && node checks/circuit-practice.cjs && node checks/standalone.cjs && python3 checks/security.py",
+    "start": "python3 scripts/serve.py"
   },
   "engines": {
     "node": ">=18"
